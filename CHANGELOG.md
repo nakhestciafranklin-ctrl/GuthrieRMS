@@ -1,5 +1,9 @@
 # Guthrie RMS Changelog
 
+## iPads Stuck on "Local Only — Cloud Connection Timed Out"
+- Firestore now uses long polling (plain HTTPS requests) instead of a streaming connection. School Wi-Fi content filters and proxies often block or stall the streaming connection, which left iPads on "Local only" while phones on cellular connected.
+- A slow first answer is no longer treated as a failure: after 8 seconds the app opens with "Connecting to the cloud… still trying" and keeps connecting. The login screen status updates to "Connected" as soon as the cloud answers.
+
 ## Daily Sales Summaries Kept Permanently
 - Each day's sales, paid orders, items sold, peak times (by hour) and sales by order type are saved as a small daily summary (about 1–2 KB a day). Saved about a minute after an iPad starts and every hour, and at End of Day. Every day whose orders are still stored is saved right away.
 - Reports use a day's summary when its orders are no longer stored, so past days always show (item options aren't kept in summaries). The Item Sales and Peak Times CSV exports include them. A summary is never replaced by one with fewer orders.

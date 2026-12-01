@@ -25,7 +25,7 @@ const SHARED_DOC_PATH=['guthrieRMS','sharedState'];
 // newer version in the cloud is running stale cached code and reloads itself.
 const APP_VERSION=Number(window.GUTHRIE_RMS_VERSION)||0;
 const RELOAD_GUARD_MS=5*60*1000;
-const FALLBACK_TIMEOUT_MS=6000;
+const FALLBACK_TIMEOUT_MS=8000;
 const PUSH_DEBOUNCE_MS=500;
 
 function isConfigured(cfg){
@@ -52,9 +52,14 @@ if(!isConfigured(firebaseConfig)){
   bootApp('Firebase is not configured yet');
 } else {
   (async()=>{
-    const fallbackTimer=setTimeout(()=>bootApp('cloud connection timed out'),FALLBACK_TIMEOUT_MS);
+    // A slow first answer (busy school Wi-Fi) is not a failure: show the app and keep connecting.
+    // The status (login screen and banner) switches to Connected as soon as the cloud answers.
+    const fallbackTimer=setTimeout(()=>{
+      setCloudStatus(false,'Connecting to the cloud… still trying');
+      if(typeof window.startGuthrieRMS==='function') window.startGuthrieRMS();
+    },FALLBACK_TIMEOUT_MS);
     try{
-      const [{initializeApp},{getAuth,signInAnonymously},{getFirestore,doc,onSnapshot,setDoc,runTransaction}]=await Promise.all([
+      const [{initializeApp},{getAuth,signInAnonymously},{initializeFirestore,doc,onSnapshot,setDoc,runTransaction}]=await Promise.all([
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
         import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
@@ -62,7 +67,11 @@ if(!isConfigured(firebaseConfig)){
 
       const app=initializeApp(firebaseConfig);
       const auth=getAuth(app);
-      const firestore=getFirestore(app);
+      // Long polling (plain HTTPS requests) instead of a streaming connection: school Wi-Fi
+      // content filters and proxies often block or stall Firestore's streaming connection, which
+      // left iPads stuck on "Local only — cloud connection timed out" while phones on cellular
+      // connected fine.
+      const firestore=initializeFirestore(app,{experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false});
       const sharedDocRef=doc(firestore,...SHARED_DOC_PATH);
 
       let cloudReady=false;
